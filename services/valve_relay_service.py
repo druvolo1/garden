@@ -36,6 +36,15 @@ VALVE_OFF_COMMANDS = {
 # Local reflection of valve states
 valve_status = {i: "off" for i in range(1, 9)}
 
+# Relay controller health, as reported to the UI:
+#   online         - the board answered the last status poll
+#   not_reporting  - the port is open but the board answers nothing; the statuses
+#                    below are the last commanded ones, not measured ones
+#   offline        - the port errored or could not be opened
+EMPTY_POLLS_BEFORE_NOT_REPORTING = 3
+relay_health = {"state": "online", "detail": ""}
+consecutive_empty_polls = 0
+
 # Cooldown tracking
 last_command_time = {i: 0.0 for i in range(1, 9)}
 pending_commands = {i: deque(maxlen=20) for i in range(1, 9)}
@@ -54,6 +63,19 @@ def log_with_timestamp(msg):
     """Logs messages only if debugging is enabled for valve_relay_service."""
     if is_debug_enabled("valve_relay_service"):
         print(f"[{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}", flush=True)
+
+def set_relay_health(state, detail=""):
+    """Record the controller health. Returns True if it changed."""
+    if relay_health["state"] == state and relay_health["detail"] == detail:
+        return False
+    log_with_timestamp(f"[Valve] Relay health {relay_health['state']} -> {state} ({detail})")
+    relay_health["state"] = state
+    relay_health["detail"] = detail
+    return True
+
+def get_relay_health():
+    """Health of the USB relay controller, for the API and status payload."""
+    return dict(relay_health)
 
 def get_valve_label(valve_id):
     """Get the label for a valve ID from settings."""
@@ -147,7 +169,7 @@ def _flush_all_pending():
         is_processing[vid] = False
 
 def valve_polling_loop():
-    global valve_ser
+    global valve_ser, consecutive_empty_polls
     log_with_timestamp("[Valve] Polling loop started.")
 
     # Keep a snapshot of what valve_status was last time
@@ -166,8 +188,27 @@ def valve_polling_loop():
                 # Parse the new response
                 parse_hardware_response(response)
 
+                # A board that answers nothing leaves valve_status frozen on the
+                # last commanded state, so say so instead of looking healthy.
+                if response:
+                    consecutive_empty_polls = 0
+                    health_changed = set_relay_health("online")
+                else:
+                    consecutive_empty_polls += 1
+                    health_changed = False
+                    if consecutive_empty_polls >= EMPTY_POLLS_BEFORE_NOT_REPORTING:
+                        health_changed = set_relay_health(
+                            "not_reporting",
+                            "Relay board is not answering status polls; showing last commanded state."
+                        )
+                        # A USB read stall ("urb stopped: -32") kills the receive side
+                        # while writes still work; only a close/reopen restarts it.
+                        consecutive_empty_polls = 0
+                        if _reset_serial_connection():
+                            log_with_timestamp("[Valve] No replies; serial port reopened.")
+
                 # Compare old vs. new
-                something_changed = False
+                something_changed = health_changed
                 for i in range(1, 9):
                     if valve_status[i] != old_status_snapshot_before[i]:
                         something_changed = True
@@ -185,6 +226,9 @@ def valve_polling_loop():
             except Exception as e:
                 log_with_timestamp(f"[Valve] Polling error: {e}")
                 set_error("VALVE_RELAY_OFFLINE")
+                consecutive_empty_polls = 0
+                if set_relay_health("offline", str(e)):
+                    emit_status_update()
                 if _reset_serial_connection():
                     _flush_all_pending()
                     clear_error("VALVE_RELAY_OFFLINE")
@@ -204,12 +248,19 @@ def init_valve_thread():
         device_path = get_valve_device_path()
     except Exception as e:
         log_with_timestamp(f"[Valve] init_valve_thread: {e}")
+        set_relay_health("offline", str(e))
         return
     if not device_path:
         log_with_timestamp("[Valve] No valve relay device assigned. Not starting thread.")
+        set_relay_health("offline", "No valve relay device assigned.")
         return
     if valve_ser is None:
-        open_valve_serial()
+        try:
+            open_valve_serial()
+        except Exception as e:
+            log_with_timestamp(f"[Valve] init_valve_thread: could not open {device_path}: {e}")
+            set_relay_health("offline", str(e))
+            raise
     # Create a new Event instance to signal thread stopping
     stop_event_instance = event.Event()
     polling_thread = eventlet.spawn(valve_polling_loop)
@@ -287,6 +338,7 @@ def process_queue(valve_id):
         log_with_timestamp(f"[Valve] process_queue({valve_id}) error: {e}; flushing pending commands")
         pending_commands[valve_id].clear()
         set_error("VALVE_RELAY_OFFLINE")
+        set_relay_health("offline", str(e))
     finally:
         log_with_timestamp(f"[Valve] Queue processing complete for valve {valve_id}.")
         is_processing[valve_id] = False

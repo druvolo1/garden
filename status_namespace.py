@@ -269,7 +269,7 @@ def get_status_payload():
         # -----------------------------------------------------------
         #  3) Gather any local valve statuses
         # -----------------------------------------------------------
-        from services.valve_relay_service import get_valve_status
+        from services.valve_relay_service import get_valve_status, get_relay_health
         local_valve_map = {}  # label -> status
 
         if local_valve_device:
@@ -341,7 +341,9 @@ def get_status_payload():
             "drain_valve_ip":   drain_ip,
             "drain_valve":      drain_id,
             "drain_valve_label": drain_label,
-            "valve_relays":     valve_relays
+            "valve_relays":     valve_relays,
+            # Only meaningful where a relay board is wired to this device
+            "relay_health":     get_relay_health() if local_valve_device else None
         }
 
         # -----------------------------------------------------------

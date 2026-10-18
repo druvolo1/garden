@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from services.valve_relay_service import (
-    turn_on_valve, turn_off_valve, get_valve_status
+    turn_on_valve, turn_off_valve, get_valve_status, get_relay_health
 )
 from utils.settings_utils import load_settings, save_settings
 # NEW: Import emit_status_update
@@ -424,7 +424,7 @@ def all_valve_status():
         status = get_valve_status(i)   # e.g. "on" or "off"
         result[valve_id_str] = {"label": label, "status": status}
 
-    return jsonify({"status": "success", "valves": result})
+    return jsonify({"status": "success", "valves": result, "relay_health": get_relay_health()})
 
 
 @valve_relay_blueprint.route('/label/<int:valve_id>', methods=['POST'])

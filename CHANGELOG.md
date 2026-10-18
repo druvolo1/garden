@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.94] - 2026-10-18
+- valve relay feedback recovers from a USB read stall: after 3 empty status polls the serial port is closed and reopened. A stall (kernel "urb stopped: -32") kills the receive side while commands still go out, so valves kept working but their reported states froze on the last real reading until the board was unplugged
+- valve relay health is reported to the UI (online / not_reporting / offline), so a board that stops answering is no longer shown as if its frozen states were live
+
 ## [1.0.93] - 2026-07-26
 - finishing a plant no longer requires the server. The log upload and the server finish call are both best-effort now; if either fails, or the server is not in use, the plant is still finished on this device and the dialog says exactly what did not happen. Previously uploadPendingLogs() threw on a failed upload and aborted the whole operation before the finish call was even made, so with the server down a plant could be started but never finished
 - clearing plant info locally is now checked rather than assumed

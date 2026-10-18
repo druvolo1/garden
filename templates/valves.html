@@ -41,6 +41,41 @@
       gap: 8px; /* horizontal space between input & button */
     }
 
+    /* Relay controller health banner */
+    #relay-health-banner {
+      display: none;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      border-radius: 4px;
+      border: 1px solid #444;
+      font-size: 14px;
+    }
+
+    #relay-health-banner.offline {
+      background-color: #5a1a1a;
+      border-color: #a33;
+      color: #ffd6d6;
+    }
+
+    #relay-health-banner.not-reporting {
+      background-color: #5a4a1a;
+      border-color: #a98a33;
+      color: #ffeec2;
+    }
+
+    #relay-health-detail {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+      opacity: 0.85;
+    }
+
+    /* Statuses we can't confirm against the board */
+    .status-unverified {
+      font-style: italic;
+      opacity: 0.7;
+    }
+
     /* A narrower, smaller “Save” button so it’s not easy to click by accident */
     .small-btn {
       width: auto !important;   /* override any global width:100% */
@@ -74,6 +109,11 @@
       <p>No Valve assigned in <a href="/settings">Settings</a>.</p>
     </div>
 
+    <div id="relay-health-banner">
+      <strong id="relay-health-title"></strong>
+      <span id="relay-health-detail"></span>
+    </div>
+
     <!-- Table container for responsiveness -->
     <div class="table-responsive">
       <table id="valve-table">
@@ -96,6 +136,9 @@
     // We'll store label => valveId so we can map server label updates to the correct row
     const labelToValveId = {};
 
+    // Last known health of this device's USB relay controller
+    let relayHealth = { state: "online", detail: "" };
+
     document.addEventListener('DOMContentLoaded', () => {
       // Fetch & populate the table initially
       fetchValveStatus();
@@ -115,9 +158,18 @@
         console.log("[valves.html] Disconnected from /status");
       });
 
+      // Granular per-valve event, sent as soon as a command is issued
+      socket.on("valve_update", (data) => {
+        console.log("[valves.html] Received valve_update:", data);
+        const valveId = data.valve_id ?? labelToValveId[data.label];
+        if (valveId === undefined || valveId === null) return;
+        setValveRow(valveId, (data.status || "off").toLowerCase());
+      });
+
       // On each "status_update", if valve_relays is present, update row by label
       socket.on("status_update", (data) => {
         console.log("[valves.html] Received status_update:", data);
+        applyRelayHealth(data.valve_info?.relay_health);
         if (data.valve_info?.valve_relays) {
           const relays = data.valve_info.valve_relays;
           Object.keys(relays).forEach(label => {
@@ -126,15 +178,67 @@
             const valveId = labelToValveId[label];
             if (!valveId) return; // No local row for this label
 
-            const statusCell = document.getElementById(`valve-status-${valveId}`);
-            if (statusCell) {
-              statusCell.textContent = newStat;
-            }
-            updateValveDisplay(valveId, newStat.toLowerCase());
+            setValveRow(valveId, newStat.toLowerCase());
           });
         }
       });
     });
+
+    // Write a status into one row (text + button highlight + unverified styling)
+    function setValveRow(valveId, newStatus) {
+      const statusCell = document.getElementById(`valve-status-${valveId}`);
+      if (statusCell) {
+        statusCell.textContent = newStatus;
+        markStatusCell(statusCell);
+      }
+      updateValveDisplay(valveId, newStatus);
+    }
+
+    // Grey out statuses the relay board hasn't confirmed
+    function markStatusCell(statusCell) {
+      const unverified = relayHealth.state !== "online";
+      statusCell.classList.toggle("status-unverified", unverified);
+      statusCell.title = unverified
+        ? "Last commanded state - not confirmed by the relay board"
+        : "";
+    }
+
+    // Show/hide the relay controller banner
+    function applyRelayHealth(health) {
+      // Devices with no local relay board report null; leave the banner hidden
+      if (health === undefined) return;
+      relayHealth = health || { state: "online", detail: "" };
+
+      const banner  = document.getElementById("relay-health-banner");
+      const title   = document.getElementById("relay-health-title");
+      const detail  = document.getElementById("relay-health-detail");
+
+      banner.classList.remove("offline", "not-reporting");
+
+      if (relayHealth.state === "offline") {
+        banner.classList.add("offline");
+        banner.style.display = "block";
+        title.textContent = "Relay controller offline";
+        detail.textContent = relayHealth.detail
+          || "The USB relay controller is not responding. Valve states below are stale and commands will fail.";
+      } else if (relayHealth.state === "not_reporting") {
+        banner.classList.add("not-reporting");
+        banner.style.display = "block";
+        title.textContent = "Relay controller not reporting status";
+        detail.textContent = relayHealth.detail
+          || "The board accepts commands but never answers status polls, so the states below are the last commanded ones.";
+      } else {
+        banner.style.display = "none";
+        title.textContent = "";
+        detail.textContent = "";
+      }
+
+      // Re-style whatever is already on screen
+      for (const valveId of Object.values(labelToValveId)) {
+        const statusCell = document.getElementById(`valve-status-${valveId}`);
+        if (statusCell) markStatusCell(statusCell);
+      }
+    }
 
     // Fetch current statuses from /api/valve_relay/all_status
     function fetchValveStatus() {
@@ -142,6 +246,7 @@
         .then(response => response.json())
         .then(data => {
           if (data.status === "success") {
+            applyRelayHealth(data.relay_health);
             populateTable(data.valves);
           } else {
             console.warn("Failed to fetch valve status:", data.error || data);
@@ -211,6 +316,7 @@
         const statusCell = document.createElement('td');
         statusCell.id = `valve-status-${valveId}`;
         statusCell.textContent = status;
+        markStatusCell(statusCell);
         tr.appendChild(statusCell);
 
         // (D) Actions cell with ON/OFF
@@ -265,8 +371,7 @@
         .then(r => r.json())
         .then(data => {
           if (data.status === "success") {
-            document.getElementById(`valve-status-${valveId}`).textContent = action;
-            updateValveDisplay(valveId, action);
+            setValveRow(valveId, action);
           } else {
             console.error(`Failed to turn valve ${action}:`, data.error);
           }
