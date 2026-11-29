@@ -2,6 +2,10 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.95] - 2026-11-29
+- auto fill no longer triggers during an intentional drain when the drain valve is on another device. The check added in 1.0.87 asked the drain controller for the valve state by its .local name, which cannot be resolved inside the app, so the request failed every time and the drain was always assumed to be off. The name is now resolved first
+- manual pH up/down dosing is refused when the drain (low) sensor is configured and reading dry, matching what auto dosing already did. Dose commands sent from the server use the same path and are refused too
+
 ## [1.0.94] - 2026-10-18
 - valve relay feedback recovers from a USB read stall: after 3 empty status polls the serial port is closed and reopened. A stall (kernel "urb stopped: -32") kills the receive side while commands still go out, so valves kept working but their reported states froze on the last real reading until the board was unplugged
 - valve relay health is reported to the UI (online / not_reporting / offline), so a board that stops answering is no longer shown as if its frozen states were live

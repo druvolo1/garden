@@ -294,6 +294,10 @@ def monitor_water_level_sensors():
                             if drain_valve_mode == 'remote' and drain_valve_label:
                                 drain_valve_ip = settings.get('drain_valve_ip', None)
                                 if drain_valve_ip:
+                                    # Resolve .local names first: under eventlet, requests cannot
+                                    # look up mDNS names, so the status check failed every time
+                                    # and the drain was always assumed to be off.
+                                    drain_valve_ip = standardize_host_ip(drain_valve_ip) or drain_valve_ip
                                     try:
                                         # Use the valve relay API directly
                                         response = requests.get(f"http://{drain_valve_ip}:8000/api/valve_relay/{drain_valve_label}/status", timeout=2)

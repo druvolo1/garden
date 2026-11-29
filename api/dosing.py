@@ -10,6 +10,7 @@ from services.auto_dose_state import auto_dose_state
 from services.pump_relay_service import turn_on_relay, turn_off_relay
 from services.dosage_service import manual_dispense, get_dosage_info
 from services.dosing_state import state  # Import the singleton instance
+from services.water_level_service import get_water_level_status
 
 dosing_blueprint = Blueprint('dosing', __name__)
 
@@ -55,6 +56,18 @@ def manual_dosage():
         return jsonify({"status": "failure", "message": "Invalid dispense type"}), 400
 
     settings = load_settings()
+
+    # Block dosing when the low (empty) sensor is configured and reading dry
+    water_status = get_water_level_status()
+    low_sensor_key = settings.get("drain_sensor", "sensor3")
+    if low_sensor_key in water_status and not water_status[low_sensor_key]["triggered"]:
+        low_label = water_status[low_sensor_key]["label"]
+        print(f"[Manual Dispense] Blocked: low water sensor ({low_label}) is reading dry.")
+        return jsonify({
+            "status": "failure",
+            "message": f"Low water sensor ({low_label}) is reading dry; pH dosing is blocked."
+        }), 400
+
     max_dosing = settings.get("max_dosing_amount", 0)
     if max_dosing > 0 and amount_ml > max_dosing:
         amount_ml = max_dosing
