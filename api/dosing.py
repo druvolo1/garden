@@ -57,10 +57,10 @@ def manual_dosage():
 
     settings = load_settings()
 
-    # Block dosing when the low (empty) sensor is configured and reading dry
+    # Block dosing when enabled and the low (empty) sensor is configured and reading dry
     water_status = get_water_level_status()
     low_sensor_key = settings.get("drain_sensor", "sensor3")
-    if low_sensor_key in water_status and not water_status[low_sensor_key]["triggered"]:
+    if settings.get("block_dosing_no_water", True) and low_sensor_key in water_status and not water_status[low_sensor_key]["triggered"]:
         low_label = water_status[low_sensor_key]["label"]
         print(f"[Manual Dispense] Blocked: low water sensor ({low_label}) is reading dry.")
         return jsonify({

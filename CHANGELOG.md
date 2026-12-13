@@ -2,6 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.96] - 2026-12-13
+- new switch on the settings page (General Settings): "Block pH dosing when no water is detected". The dry-sensor block on manual and auto pH dosing now only applies when it is on. It defaults to on, so existing units behave as before; turn it off on a unit with no water level sensors attached, where the unwired sensor pin reads dry and dosing was always refused
+
 ## [1.0.95] - 2026-11-29
 - auto fill no longer triggers during an intentional drain when the drain valve is on another device. The check added in 1.0.87 asked the drain controller for the valve state by its .local name, which cannot be resolved inside the app, so the request failed every time and the drain was always assumed to be off. The name is now resolved first
 - manual pH up/down dosing is refused when the drain (low) sensor is configured and reading dry, matching what auto dosing already did. Dose commands sent from the server use the same path and are refused too

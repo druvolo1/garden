@@ -122,6 +122,46 @@
     width: 24px; /* Larger checkbox for touch-friendliness */
     height: 24px; /* Larger checkbox for touch-friendliness */
   }
+  form .switch-group {
+    margin-top: 16px;
+  }
+  form .switch-group label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+  form .switch-group input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: 0 0 auto;
+    width: 46px;
+    height: 24px;
+    margin: 0;
+    border-radius: 12px;
+    background: #666;
+    position: relative;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  form .switch-group input[type="checkbox"]::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.2s;
+  }
+  form .switch-group input[type="checkbox"]:checked {
+    background: #4caf50;
+  }
+  form .switch-group input[type="checkbox"]:checked::before {
+    transform: translateX(22px);
+  }
 </style>
 </head>
 <body>
@@ -236,6 +276,12 @@
             <label for="allow-remote-feeding">
               <input type="checkbox" id="allow-remote-feeding">
               Allow Remote Feeding
+            </label>
+          </div>
+          <div class="switch-group">
+            <label for="block-dosing-no-water">
+              <input type="checkbox" id="block-dosing-no-water">
+              Block pH dosing when no water is detected
             </label>
           </div>
           <button type="submit" id="general-save-btn">Save General Settings</button>
@@ -922,6 +968,7 @@
         document.getElementById('dosing-interval').value = settings.dosing_interval || '1';
         document.getElementById('system-volume').value = settings.system_volume || '';
         document.getElementById('allow-remote-feeding').checked = !!settings.allow_remote_feeding;
+        document.getElementById('block-dosing-no-water').checked = settings.block_dosing_no_water !== false;
         // System Info
         const plantInfo = settings.plant_info || {};
         document.getElementById('system-name').value = settings.system_name || '';
@@ -1148,7 +1195,8 @@
         max_dosing_amount: parseFloat(document.getElementById('max-dosing').value),
         dosing_interval: parseFloat(document.getElementById('dosing-interval').value),
         system_volume: parseFloat(document.getElementById('system-volume').value),
-        allow_remote_feeding: document.getElementById('allow-remote-feeding').checked
+        allow_remote_feeding: document.getElementById('allow-remote-feeding').checked,
+        block_dosing_no_water: document.getElementById('block-dosing-no-water').checked
       };
       saveSettings("/api/settings/", payload);
     });

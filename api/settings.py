@@ -22,7 +22,7 @@ settings_blueprint = Blueprint('settings', __name__)
 SETTINGS_FILE = os.path.join(os.getcwd(), "data", "settings.json")
 
 # >>> Define your in-code program version here <<<
-CURRENT_VERSION = "v1.0.95"
+CURRENT_VERSION = "v1.0.96"
 
 feeding_in_progress = False
 feeding_timer = None
@@ -97,6 +97,7 @@ if not os.path.exists(SETTINGS_FILE):
             "telegram_chat_id": "",
 
             "allow_remote_feeding": False,
+            "block_dosing_no_water": True,
             "auto_fill_sensor": "disabled",
 
             # NEW: Server configuration
