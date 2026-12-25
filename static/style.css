@@ -347,3 +347,50 @@ legend {
   border-radius: 4px;
 }
 
+
+/* =========================
+   DOSING GUARD LOCKOUT
+   ========================= */
+.data-container.dosing-lockout {
+  background: #5c1111;
+  border: 3px solid #ff3b3b;
+  box-shadow: 0 0 18px rgba(255, 59, 59, 0.6);
+}
+.lockout-banner {
+  background: #b00020;
+  color: #fff;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.lockout-heading {
+  font-size: 1.5em;
+  font-weight: 600;
+}
+.lockout-title {
+  font-size: 1.15em;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.lockout-action {
+  margin-top: 8px;
+}
+.lockout-detail {
+  margin-top: 6px;
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+.data-container.dosing-paused {
+  background: #4a3a08;
+  border: 3px solid #ffb300;
+  box-shadow: 0 0 18px rgba(255, 179, 0, 0.5);
+}
+.lockout-banner.paused {
+  background: #b26a00;
+}
+.lockout-resume-btn {
+  background: #fff;
+  color: #b00020;
+  width: auto;
+  margin-top: 12px;
+}

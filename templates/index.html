@@ -12,6 +12,7 @@
   <!-- jQuery and Socket.IO libraries -->
   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
   <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='dosing_lockout.js') }}"></script>
   <!-- Google font for Poppins -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
   <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
@@ -204,6 +205,11 @@
             headerText = plant.start_date;
           }
           document.getElementById("local-zone-header").textContent = headerText;
+
+          // Dosing guard: colour the whole card and show what to do
+          renderDosingGuard(
+            document.getElementById("local-zone-header").closest("section"),
+            data.dosing_guard, null, data.settings?.system_name);
 
           
         // If the local zone provides a system_name, update the <title>:
@@ -533,6 +539,9 @@
           // Always provide link to remote system
           headerText += ` <a href="http://${host}:8000" target="_blank" style="font-size:0.8em;margin-left:8px;">[Open]</a>`;
           document.getElementById(`${zoneId}-zone-header`).innerHTML = headerText;
+
+          // Dosing guard: colour the whole card and show what to do
+          renderDosingGuard(container, data.dosing_guard, host, data.settings?.system_name || host);
           // ---------------------------------------------------------
 
           // Update UI data for the remote zone

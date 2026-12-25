@@ -364,6 +364,7 @@ def get_status_payload():
         #  8) Build final payload
         # -----------------------------------------------------------
         from api.settings import feeding_in_progress, CURRENT_VERSION
+        from services import dosing_guard
 
         # Add version to settings before sending
         settings['current_version'] = CURRENT_VERSION
@@ -378,6 +379,7 @@ def get_status_payload():
             "valve_info":   valve_info,
             "water_level":  water_level_info,
             "dosage_info":  dosage_info,  # Now it's defined!
+            "dosing_guard": dosing_guard.get_status(),
             "feeding_in_progress": feeding_in_progress,
             "timestamp": datetime.now().isoformat(),
         }

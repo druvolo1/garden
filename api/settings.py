@@ -22,7 +22,7 @@ settings_blueprint = Blueprint('settings', __name__)
 SETTINGS_FILE = os.path.join(os.getcwd(), "data", "settings.json")
 
 # >>> Define your in-code program version here <<<
-CURRENT_VERSION = "v1.0.96"
+CURRENT_VERSION = "v1.0.97"
 
 feeding_in_progress = False
 feeding_timer = None
@@ -40,6 +40,16 @@ if not os.path.exists(SETTINGS_FILE):
             "system_volume": 5.5,
             "dosage_strength": {"ph_up": 1.3, "ph_down": 0.9},
             "auto_dosing_enabled": False,
+
+            # Dosing safety guards (see services/dosing_guard.py)
+            "guard_ineffective_doses": 3,
+            "guard_min_response_fraction": 0.2,
+            "guard_max_ml_per_24h": 15,
+            "guard_ph_min": 4.0,
+            "guard_ph_max": 8.5,
+            "guard_max_ph_jump": 1.0,
+            "guard_reversal_hours": 24,
+
             "time_zone": "America/New_York",
             "daylight_savings_enabled": True,
             "usb_roles": {

@@ -34,6 +34,7 @@ from services.auto_dose_utils import reset_auto_dose_timer
 from services.ph_service import get_latest_ph_reading, serial_reader, get_ph_calibration_mode
 from services.ec_service import get_latest_ec_reading, ec_serial_reader
 from services.dosage_service import get_dosage_info, perform_auto_dose, manual_dispense  # Added manual_dispense
+from services import dosing_guard
 from services.error_service import check_for_hardware_errors
 from utils.settings_utils import load_settings
 
@@ -649,6 +650,9 @@ def auto_dose_loop():
     while True:
         settings = load_settings()
         dosing_interval_hours = settings.get("dosing_interval", 1.0)
+
+        # Dosing guards: note feedings, and clear a lockout when auto dosing is turned back on
+        dosing_guard.tick(settings)
 
         if settings.get("auto_dosing_enabled", False):
             # Check if enough time has passed since last dose (manual or auto)

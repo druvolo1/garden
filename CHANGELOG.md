@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.0.97] - 2026-12-25
+- auto dosing safety guards. Before every automatic dose the system now checks four things, and stops rather than dosing if any fails:
+  - ineffective doses: 3 doses in a row that did not move the pH the way they should (empty bottle, blocked line, failed pump, bad probe)
+  - volume limit: more than 15 ml of pH Up or of pH Down in any 24 hours
+  - implausible reading: a pH below 4.0 or above 8.5, or a change of more than 1.0 since the last check that the doses given cannot explain, is treated as a probe or pump fault and never dosed on
+  - direction reversal: no pH Up within 24 hours of a pH Down dose, or the other way round
+- the first three stop auto dosing: the zone's card on the dashboard turns red, on this device and on any dashboard that lists it, with what went wrong and what to check, and a notification is sent. Auto dosing stays off until someone presses the resume button on that card and confirms; switching Auto Dosing back on does not clear it. A notification is sent when it is resumed
+- the direction reversal is a pause, not a stop: the card turns amber, says when dosing will start again, and clears by itself
+- the same banner is shown on the Dosage page
+- manual doses are never blocked, but they count toward the 24 hour limit and the reversal wait
+- a feeding resets the checks, since the reservoir contents have changed
+- the limits can be changed in settings.json (guard_ineffective_doses, guard_min_response_fraction, guard_max_ml_per_24h, guard_ph_min, guard_ph_max, guard_max_ph_jump, guard_reversal_hours); there is no settings page for them yet
+
 ## [1.0.96] - 2026-12-13
 - new switch on the settings page (General Settings): "Block pH dosing when no water is detected". The dry-sensor block on manual and auto pH dosing now only applies when it is on. It defaults to on, so existing units behave as before; turn it off on a unit with no water level sensors attached, where the unwired sensor pin reads dry and dosing was always refused
 

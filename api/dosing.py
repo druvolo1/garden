@@ -11,6 +11,7 @@ from services.pump_relay_service import turn_on_relay, turn_off_relay
 from services.dosage_service import manual_dispense, get_dosage_info
 from services.dosing_state import state  # Import the singleton instance
 from services.water_level_service import get_water_level_status
+from services import dosing_guard
 
 dosing_blueprint = Blueprint('dosing', __name__)
 
@@ -36,7 +37,19 @@ def get_current_dosage_info():
     else:
         dosage_data["next_dose_time"] = "Not Scheduled"
 
+    dosage_data["dosing_guard"] = dosing_guard.get_status()
+
     return jsonify(dosage_data)
+
+@dosing_blueprint.route('/guard/reset', methods=['POST'])
+def reset_dosing_guard():
+    """
+    Clear a dosing-guard lockout and resume auto dosing.
+    POST /api/dosage/guard/reset
+    """
+    if dosing_guard.reset_lockout():
+        return jsonify({"status": "success", "message": "Lockout cleared; auto dosing resumed."})
+    return jsonify({"status": "success", "message": "No lockout was active."})
 
 @dosing_blueprint.route('/manual', methods=['POST'])
 def manual_dosage():

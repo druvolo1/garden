@@ -8,6 +8,7 @@
     <title>Dosage Info</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
     <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <script src="{{ url_for('static', filename='dosing_lockout.js') }}"></script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
     <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
 </head>
@@ -31,7 +32,7 @@
         <h1>Dosage Status</h1>
         <p class="subtitle">Monitor and adjust pH dosing in real-time.</p>
 
-        <div class="data-container">
+        <div class="data-container" id="current-status-card">
             <h2>Current Status</h2>
             <p><strong>Current pH:</strong> <span id="current-ph">{{ dosage_data.current_ph }}</span></p>
             <p><strong>System Volume:</strong> <span id="system-volume">{{ dosage_data.system_volume }}</span></p>
@@ -136,6 +137,10 @@
                     document.getElementById('last-dose-type').textContent = d.last_dose_type;
                     document.getElementById('last-dose-amount').textContent = d.last_dose_amount;
                     document.getElementById('next-dose-time').textContent = d.next_dose_time;
+                    document.getElementById('auto-dosing').textContent = d.auto_dosing_enabled ? 'True' : 'False';
+
+                    // Dosing guard banner
+                    renderDosingGuard(document.getElementById('current-status-card'), d.dosing_guard, null, null);
 
                     // Initialize countdown if dosing is active
                     if (d.active_dosing && d.active_remaining > 0) {

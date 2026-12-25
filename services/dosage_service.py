@@ -10,6 +10,7 @@ from services.dosing_state import state  # CHANGED: Import the singleton instanc
 from services.water_level_service import get_water_level_status  # Added import for water level check
 from utils.settings_utils import load_settings, save_settings  # Correct import for load/save
 from status_namespace import emit_status_update
+from services import dosing_guard
 
 def get_dosage_info():
     current_ph = get_latest_ph_reading()
@@ -95,6 +96,7 @@ def manual_dispense(dispense_type, amount_ml):
     ph_display = current_ph if current_ph is not None else 'N/A'
     print(f"[Dispense] Dispensed {amount_ml} ml of pH {dispense_type.capitalize()}. Current pH: {ph_display}.")
     log_dosing_event(current_ph, dispense_type, amount_ml)  # Pass None instead of 'N/A'
+    dosing_guard.record_dose(dispense_type, amount_ml, current_ph)
     return True
 
 # -----------------------------
@@ -124,6 +126,11 @@ def perform_auto_dose(settings):
         return ("none", 0.0)
     print("[AutoDosing] Water level check passed; proceeding.")
 
+    # Safety guards: implausible reading / ineffective previous doses
+    if not dosing_guard.check_reading(ph_value, settings):
+        print("[AutoDosing] Blocked by dosing guard; skipping auto-dose.")
+        return ("none", 0.0)
+
     # Get the acceptable pH range from settings.
     ph_range = settings.get("ph_range", {})
     try:
@@ -143,6 +150,9 @@ def perform_auto_dose(settings):
         if dose_ml <= 0:
             print("[AutoDosing] Calculated dose_ml <= 0; skipping.")
             return ("none", 0.0)
+        if not dosing_guard.check_dose("up", dose_ml, settings):
+            print("[AutoDosing] pH Up dose blocked by dosing guard; skipping.")
+            return ("none", 0.0)
         do_relay_dispense("up", dose_ml, settings)
         print(f"[AutoDosing] pH {ph_value} is below minimum {min_ph}: dispensing {dose_ml} ml of pH Up.")
         return ("up", dose_ml)
@@ -154,11 +164,15 @@ def perform_auto_dose(settings):
         if dose_ml <= 0:
             print("[AutoDosing] Calculated dose_ml <= 0; skipping.")
             return ("none", 0.0)
+        if not dosing_guard.check_dose("down", dose_ml, settings):
+            print("[AutoDosing] pH Down dose blocked by dosing guard; skipping.")
+            return ("none", 0.0)
         do_relay_dispense("down", dose_ml, settings)
         print(f"[AutoDosing] pH {ph_value} is above maximum {max_ph}: dispensing {dose_ml} ml of pH Down.")
         return ("down", dose_ml)
     else:
         print(f"[AutoDosing] pH ({ph_value}) within acceptable range ({min_ph} - {max_ph}); skipping auto dose.")
+        dosing_guard.clear_reversal_block()
         return ("none", 0.0)
 
 
